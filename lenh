@@ -1,0 +1,25 @@
+$p = Get-CimInstance SoftwareLicensingProduct -Filter "Name like 'Windows%' and PartialProductKey is not null" | Select-Object -First 1
+
+if (-not $p) {
+    Write-Host "Khong tim thay thong tin ban quyen Windows." -ForegroundColor Red
+    return
+}
+
+$trangthai = switch ($p.LicenseStatus) {
+    0 { "Chua kich hoat" }
+    1 { "Da kich hoat ban quyen" }
+    2 { "Dang trong thoi gian gia han ban dau" }
+    3 { "Dang trong thoi gian gia han (het han dung thu)" }
+    4 { "Gia han do phat hien khong chinh hang" }
+    5 { "Dang bi thong bao yeu cau kich hoat" }
+    6 { "Gia han mo rong" }
+    default { "Khong xac dinh" }
+}
+
+$mau = if ($p.LicenseStatus -eq 1) { "Green" } else { "Yellow" }
+
+Write-Host ""
+Write-Host "San pham        : $($p.Name)"
+Write-Host "Key (5 so cuoi) : $($p.PartialProductKey)"
+Write-Host "Trang thai      : $trangthai" -ForegroundColor $mau
+Write-Host ""
