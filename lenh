@@ -5,21 +5,47 @@ if (-not $p) {
     return
 }
 
-$trangthai = switch ($p.LicenseStatus) {
-    0 { "Chua kich hoat" }
-    1 { "Da kich hoat ban quyen" }
-    2 { "Dang trong thoi gian gia han ban dau" }
-    3 { "Dang trong thoi gian gia han (het han dung thu)" }
-    4 { "Gia han do phat hien khong chinh hang" }
-    5 { "Dang bi thong bao yeu cau kich hoat" }
-    6 { "Gia han mo rong" }
-    default { "Khong xac dinh" }
-}
-
-$mau = if ($p.LicenseStatus -eq 1) { "Green" } else { "Yellow" }
+$kms = $p.Description -match 'VOLUME_KMSCLIENT'
+$domain = (Get-CimInstance Win32_ComputerSystem).PartOfDomain
 
 Write-Host ""
 Write-Host "San pham        : $($p.Name)"
 Write-Host "Key (5 so cuoi) : $($p.PartialProductKey)"
-Write-Host "Trang thai      : $trangthai" -ForegroundColor $mau
+
+$key = (Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey
+if ($key) { Write-Host "Key day du      : $key" }
+else { Write-Host "Key day du      : Khong co key nhung trong BIOS" }
+
+if ($p.LicenseStatus -eq 0) {
+    Write-Host "Ket qua         : CHUA KICH HOAT BAN QUYEN" -ForegroundColor Red
+}
+elseif ($p.LicenseStatus -eq 1 -and $kms -and -not $domain) {
+    Write-Host "Ket qua         : BAN DA DUNG HAC AM (nghi kich hoat KMS/crack)" -ForegroundColor Magenta
+}
+elseif ($p.LicenseStatus -eq 1) {
+    Write-Host "Ket qua         : DA KICH HOAT CHINH HANG" -ForegroundColor Green
+}
+else {
+    Write-Host "Ket qua         : Ban quyen co van de (ma trang thai $($p.LicenseStatus)), nen kiem tra lai" -ForegroundColor Yellow
+}
+
+Write-Host ""
+Write-Host "--- OFFICE ---"
+
+$ospp = @(
+    "$env:ProgramFiles\Microsoft Office\Office16\OSPP.VBS",
+    "${env:ProgramFiles(x86)}\Microsoft Office\Office16\OSPP.VBS",
+    "$env:ProgramFiles\Microsoft Office\Office15\OSPP.VBS",
+    "${env:ProgramFiles(x86)}\Microsoft Office\Office15\OSPP.VBS"
+) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+if ($ospp) {
+    $kq = cscript //nologo $ospp /dstatus
+    $kq | Where-Object { $_ -match "LICENSE NAME|LICENSE STATUS|Last 5 characters|REMAINING GRACE" } | ForEach-Object { Write-Host $_.Trim() }
+    if ($kq -match "KMS" -and -not $domain) {
+        Write-Host "Ket qua Office  : BAN DA DUNG HAC AM (nghi KMS/crack)" -ForegroundColor Magenta
+    }
+} else {
+    Write-Host "Khong tim thay Office (hoac dung tai khoan Microsoft 365, khong co key)."
+}
 Write-Host ""
