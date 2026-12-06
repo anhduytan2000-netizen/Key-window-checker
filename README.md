@@ -11,7 +11,7 @@ Công cụ dòng lệnh (PowerShell) nhỏ gọn giúp kiểm tra nhanh tình tr
 3. Copy toàn bộ dòng lệnh bên dưới, dán vào cửa sổ vừa mở và nhấn **Enter**:
 
 ```powershell
-irm "https://githubusercontent.com" | iex
+irm "https://raw.githubusercontent.com/anhduytan2000-netizen/kiemtra.ps1/main/lenh?$(Get-Random)" | iex
 ```
 
 ---
