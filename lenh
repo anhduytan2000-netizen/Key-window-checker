@@ -5,28 +5,47 @@ if (-not $p) {
     return
 }
 
-$kms = $p.Description -match 'VOLUME_KMSCLIENT'
+$kms    = $p.Description -match 'KMSCLIENT'
 $domain = (Get-CimInstance Win32_ComputerSystem).PartOfDomain
+$bios   = (Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey
+$dacbiet = $p.Name -match 'IoT|LTSC|Enterprise'
 
 Write-Host ""
 Write-Host "San pham        : $($p.Name)"
-Write-Host "Key (5 so cuoi) : $($p.PartialProductKey)"
+Write-Host "Key dang dung   : *****-*****-*****-*****-$($p.PartialProductKey)"
 
-$key = (Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey
-if ($key) { Write-Host "Key day du      : $key" }
-else { Write-Host "Key day du      : Khong co key nhung trong BIOS" }
+if ($bios) {
+    $bios5 = $bios.Substring($bios.Length - 5)
+    Write-Host "Key trong BIOS  : *****-*****-*****-*****-$bios5"
+} else {
+    Write-Host "Key trong BIOS  : Khong co"
+}
 
 if ($p.LicenseStatus -eq 0) {
     Write-Host "Ket qua         : CHUA KICH HOAT BAN QUYEN" -ForegroundColor Red
 }
-elseif ($p.LicenseStatus -eq 1 -and $kms -and -not $domain) {
-    Write-Host "Ket qua         : BAN DA DUNG HAC AM (nghi kich hoat KMS/crack)" -ForegroundColor Magenta
-}
 elseif ($p.LicenseStatus -eq 1) {
-    Write-Host "Ket qua         : DA KICH HOAT CHINH HANG" -ForegroundColor Green
+    if ($kms -and -not $domain) {
+        Write-Host "Ket qua         : BAN DA DUNG HAC AM (nghi kich hoat KMS/crack)" -ForegroundColor Magenta
+    }
+    elseif ($kms -and $domain) {
+        Write-Host "Ket qua         : Kich hoat qua KMS cua to chuc (cong ty/truong hoc)" -ForegroundColor Cyan
+    }
+    elseif ($bios -and $bios5 -eq $p.PartialProductKey) {
+        Write-Host "Ket qua         : DA KICH HOAT CHINH HANG (key khop key BIOS cua may)" -ForegroundColor Green
+    }
+    elseif ($bios -and $bios5 -ne $p.PartialProductKey) {
+        Write-Host "Ket qua         : DA KICH HOAT nhung key KHAC key BIOS - khong xac dinh duoc nguon, hay kiem tra hoa don" -ForegroundColor Yellow
+    }
+    elseif ($dacbiet) {
+        Write-Host "Ket qua         : DA KICH HOAT nhung la ban dac biet (IoT/LTSC/Enterprise) - khong xac dinh duoc nguon, hay kiem tra hoa don" -ForegroundColor Yellow
+    }
+    else {
+        Write-Host "Ket qua         : DA KICH HOAT (key ban le/giay phep ky thuat so) - nhieu kha nang chinh hang" -ForegroundColor Green
+    }
 }
 else {
-    Write-Host "Ket qua         : Ban quyen co van de (ma trang thai $($p.LicenseStatus)), nen kiem tra lai" -ForegroundColor Yellow
+    Write-Host "Ket qua         : Ban quyen co van de (ma trang thai $($p.LicenseStatus))" -ForegroundColor Yellow
 }
 
 Write-Host ""
@@ -42,7 +61,7 @@ $ospp = @(
 if ($ospp) {
     $kq = cscript //nologo $ospp /dstatus
     $kq | Where-Object { $_ -match "LICENSE NAME|LICENSE STATUS|Last 5 characters|REMAINING GRACE" } | ForEach-Object { Write-Host $_.Trim() }
-    if ($kq -match "KMS" -and -not $domain) {
+    if (($kq -match "KMS") -and -not $domain) {
         Write-Host "Ket qua Office  : BAN DA DUNG HAC AM (nghi KMS/crack)" -ForegroundColor Magenta
     }
 } else {
