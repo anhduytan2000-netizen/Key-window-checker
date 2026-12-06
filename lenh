@@ -5,20 +5,40 @@ if (-not $p) {
     return
 }
 
-$kms    = $p.Description -match 'KMSCLIENT'
-$domain = (Get-CimInstance Win32_ComputerSystem).PartOfDomain
-$bios   = (Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey
+$cs      = Get-CimInstance Win32_ComputerSystem
+$mb      = Get-CimInstance Win32_BaseBoard
+$bs      = Get-CimInstance Win32_BIOS
+$kms     = $p.Description -match 'KMSCLIENT'
+$domain  = $cs.PartOfDomain
+$bios    = (Get-CimInstance SoftwareLicensingService).OA3xOriginalProductKey
 $dacbiet = $p.Name -match 'IoT|LTSC|Enterprise'
+
+$kenh = switch -Regex ($p.Description) {
+    'OEM_DM|OEM_COA|OEM_SLP' { "OEM (giay phep di kem may)" }
+    'RETAIL'                 { "RETAIL (key mua le)" }
+    'VOLUME_KMSCLIENT'       { "VOLUME KMS (doanh nghiep/KMS)" }
+    'VOLUME_MAK'             { "VOLUME MAK (doanh nghiep)" }
+    default                  { "Khong xac dinh" }
+}
 
 Write-Host ""
 Write-Host "San pham        : $($p.Name)"
 Write-Host "Key dang dung   : *****-*****-*****-*****-$($p.PartialProductKey)"
+Write-Host "Loai giay phep  : $kenh"
+Write-Host "Hang may        : $($cs.Manufacturer) - $($cs.Model)"
+Write-Host "Mainboard       : $($mb.Manufacturer) - $($mb.Product)"
+Write-Host "BIOS            : $($bs.Manufacturer) $($bs.SMBIOSBIOSVersion)"
 
 if ($bios) {
     $bios5 = $bios.Substring($bios.Length - 5)
-    Write-Host "Key trong BIOS  : *****-*****-*****-*****-$bios5"
+    Write-Host "Key mainboard   : *****-*****-*****-*****-$bios5"
+    if ($bios5 -eq $p.PartialProductKey) {
+        Write-Host "So sanh         : Key dang dung KHOP key mainboard" -ForegroundColor Green
+    } else {
+        Write-Host "So sanh         : Key dang dung KHAC key mainboard" -ForegroundColor Yellow
+    }
 } else {
-    Write-Host "Key trong BIOS  : Khong co"
+    Write-Host "Key mainboard   : Khong co (nha san xuat khong nhung key)"
 }
 
 if ($p.LicenseStatus -eq 0) {
@@ -26,22 +46,22 @@ if ($p.LicenseStatus -eq 0) {
 }
 elseif ($p.LicenseStatus -eq 1) {
     if ($kms -and -not $domain) {
-        Write-Host "Ket qua         : BAN DA DUNG HAC AM (nghi kich hoat KMS/crack)" -ForegroundColor Magenta
+        Write-Host "Ket qua         : Nghi ngo dung KMS/crack (kich hoat KMS ngoai domain)" -ForegroundColor Magenta
     }
     elseif ($kms -and $domain) {
         Write-Host "Ket qua         : Kich hoat qua KMS cua to chuc (cong ty/truong hoc)" -ForegroundColor Cyan
     }
     elseif ($bios -and $bios5 -eq $p.PartialProductKey) {
-        Write-Host "Ket qua         : DA KICH HOAT CHINH HANG (key khop key BIOS cua may)" -ForegroundColor Green
+        Write-Host "Ket qua         : DA KICH HOAT CHINH HANG (key khop key mainboard)" -ForegroundColor Green
     }
     elseif ($bios -and $bios5 -ne $p.PartialProductKey) {
-        Write-Host "Ket qua         : DA KICH HOAT nhung key KHAC key BIOS - khong xac dinh duoc nguon, hay kiem tra hoa don" -ForegroundColor Yellow
+        Write-Host "Ket qua         : DA KICH HOAT nhung key KHAC key mainboard - khong xac dinh duoc nguon, hay kiem tra hoa don" -ForegroundColor Yellow
     }
     elseif ($dacbiet) {
         Write-Host "Ket qua         : DA KICH HOAT nhung la ban dac biet (IoT/LTSC/Enterprise) - khong xac dinh duoc nguon, hay kiem tra hoa don" -ForegroundColor Yellow
     }
     else {
-        Write-Host "Ket qua         : DA KICH HOAT (key ban le/giay phep ky thuat so) - nhieu kha nang chinh hang" -ForegroundColor Green
+        Write-Host "Ket qua         : DA KICH HOAT (nhieu kha nang chinh hang)" -ForegroundColor Green
     }
 }
 else {
@@ -62,7 +82,7 @@ if ($ospp) {
     $kq = cscript //nologo $ospp /dstatus
     $kq | Where-Object { $_ -match "LICENSE NAME|LICENSE STATUS|Last 5 characters|REMAINING GRACE" } | ForEach-Object { Write-Host $_.Trim() }
     if (($kq -match "KMS") -and -not $domain) {
-        Write-Host "Ket qua Office  : BAN DA DUNG HAC AM (nghi KMS/crack)" -ForegroundColor Magenta
+        Write-Host "Ket qua Office  : Nghi ngo dung KMS/crack" -ForegroundColor Magenta
     }
 } else {
     Write-Host "Khong tim thay Office (hoac dung tai khoan Microsoft 365, khong co key)."
